@@ -39,6 +39,12 @@ var (
 
 	// extendedKeyUsageExtensionOID is the object identifier of the ExtendedKeyUsage extension (RFC 5280 section 4.2.1.12).
 	extendedKeyUsageExtensionOID = asn1.ObjectIdentifier{2, 5, 29, 37}
+
+	// snilsOID is the object identifier of the СНИЛС subject attribute (1.2.643.100.3).
+	snilsOID = asn1.ObjectIdentifier{1, 2, 643, 100, 3}
+
+	// innOID is the object identifier of the ИНН subject attribute (1.2.643.3.131.1.1).
+	innOID = asn1.ObjectIdentifier{1, 2, 643, 3, 131, 1, 1}
 )
 
 type DERCertificateBytes []byte
@@ -83,6 +89,12 @@ type CSROptions struct {
 	// Country, if not empty, is added to the subject of the CSR.
 	Country []string
 
+	// SNILS and INN, if not empty, are added to the subject of the CSR as the
+	// СНИЛС (OID 1.2.643.100.3) and ИНН (OID 1.2.643.3.131.1.1) attributes
+	// required by the ИС НУЦ CA.
+	SNILS string
+	INN   string
+
 	// KeyUsage, if non-zero, is added as a KeyUsage extension (RFC 5280 section 4.2.1.3)
 	// to the extensions of the CSR.
 	KeyUsage x509.KeyUsage
@@ -115,6 +127,20 @@ func CreateCSR(privateKey crypto.Signer, opts CSROptions) ([]byte, error) {
 
 	if len(opts.Country) > 0 {
 		template.Subject.Country = opts.Country
+	}
+
+	if opts.SNILS != "" {
+		template.Subject.ExtraNames = append(template.Subject.ExtraNames, pkix.AttributeTypeAndValue{
+			Type:  snilsOID,
+			Value: opts.SNILS,
+		})
+	}
+
+	if opts.INN != "" {
+		template.Subject.ExtraNames = append(template.Subject.ExtraNames, pkix.AttributeTypeAndValue{
+			Type:  innOID,
+			Value: opts.INN,
+		})
 	}
 
 	if opts.KeyUsage != 0 {

@@ -83,6 +83,11 @@ type RenewOptions struct {
 	// (digitalSignature, keyEncipherment, keyAgreement).
 	// If false, the standard (Let's Encrypt) CSR is generated.
 	NUCCompliance bool
+
+	// NUCSNILS and NUCINN, when non-empty, are added to the CSR subject as the
+	// СНИЛС (OID 1.2.643.100.3) and ИНН (OID 1.2.643.3.131.1.1) attributes.
+	NUCSNILS string
+	NUCINN   string
 }
 
 // GetRenewalInfo sends a request to the ACME server's renewalInfo endpoint to obtain a suggested renewal window.
@@ -220,6 +225,8 @@ func newRenewRequest(certRes Resource, x509Cert *x509.Certificate, options *Rene
 	request.PreferredChain = options.PreferredChain
 	request.EnableCommonName = options.EnableCommonName
 	request.NUCCompliance = options.NUCCompliance
+	request.NUCSNILS = options.NUCSNILS
+	request.NUCINN = options.NUCINN
 	request.EmailAddresses = options.EmailAddresses
 	request.Profile = options.Profile
 	request.AlwaysDeactivateAuthorizations = options.AlwaysDeactivateAuthorizations

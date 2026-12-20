@@ -94,6 +94,12 @@ type ObtainRequest struct {
 	// If false, the standard (Let's Encrypt) CSR is generated.
 	NUCCompliance bool
 
+	// NUCSNILS and NUCINN, when non-empty, are added to the CSR subject as the
+	// СНИЛС (OID 1.2.643.100.3) and ИНН (OID 1.2.643.3.131.1.1) attributes,
+	// as required by the ИС НУЦ CA for citizen certificates.
+	NUCSNILS string
+	NUCINN   string
+
 	// A string uniquely identifying the profile
 	// which will be used to affect issuance of the certificate requested by this Order.
 	// - https://datatracker.ietf.org/doc/html/draft-ietf-acme-profiles-03#name-extensions-to-the-order-res
@@ -384,6 +390,8 @@ func (c *Certifier) getForOrder(ctx context.Context, domains []string, order acm
 		Country:          nucCountry(request.NUCCompliance),
 		KeyUsage:         nucKeyUsage(request.NUCCompliance),
 		ExtendedKeyUsage: nucExtendedKeyUsage(request.NUCCompliance),
+		SNILS:            request.NUCSNILS,
+		INN:              request.NUCINN,
 	}
 
 	csr, err := certcrypto.CreateCSR(privateKey, csrOptions)

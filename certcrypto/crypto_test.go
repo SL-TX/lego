@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"net"
 	"testing"
 	"time"
@@ -165,6 +166,65 @@ func TestGenerateCSR(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGenerateCSR_NUCComplianceSNILSINN(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err, "Error generating private key")
+
+	csr, err := CreateCSR(privateKey, CSROptions{
+		Domain:           testDomain1,
+		Country:          []string{"RU"},
+		KeyUsage:         x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageKeyAgreement,
+		ExtendedKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		SNILS:            "12345678901",
+		INN:              "123456789012",
+	})
+	require.NoError(t, err, "Error generating CSR")
+
+	parsedCSR, err := x509.ParseCertificateRequest(csr)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"RU"}, parsedCSR.Subject.Country)
+	assert.Equal(t, "12345678901", subjectAttributeValue(t, parsedCSR, snilsOID))
+	assert.Equal(t, "123456789012", subjectAttributeValue(t, parsedCSR, innOID))
+
+	assertCSRKeyUsageExtension(t, parsedCSR, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment|x509.KeyUsageKeyAgreement)
+	assertCSRExtendedKeyUsageExtension(t, parsedCSR, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth})
+}
+
+func TestGenerateCSR_NoSNILSINN(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err, "Error generating private key")
+
+	csr, err := CreateCSR(privateKey, CSROptions{Domain: testDomain1})
+	require.NoError(t, err, "Error generating CSR")
+
+	parsedCSR, err := x509.ParseCertificateRequest(csr)
+	require.NoError(t, err)
+
+	assert.Empty(t, parsedCSR.Subject.Country)
+	assert.Nil(t, findSubjectAttribute(parsedCSR.Subject.Names, snilsOID))
+	assert.Nil(t, findSubjectAttribute(parsedCSR.Subject.Names, innOID))
+}
+
+func findSubjectAttribute(names []pkix.AttributeTypeAndValue, oid asn1.ObjectIdentifier) *string {
+	for _, name := range names {
+		if name.Type.Equal(oid) {
+			if s, ok := name.Value.(string); ok {
+				return &s
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+func subjectAttributeValue(t *testing.T, csr *x509.CertificateRequest, oid asn1.ObjectIdentifier) string {
+	t.Helper()
+	value := findSubjectAttribute(csr.Subject.Names, oid)
+	require.NotNil(t, value, "subject attribute %s not found", oid)
+	return *value
 }
 
 func TestParsePEMCertificate(t *testing.T) {
